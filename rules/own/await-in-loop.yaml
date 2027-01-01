@@ -1,0 +1,23 @@
+rules:
+  - id: own-await-in-loop
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      `await` dentro de laço roda um item por vez. Use `Promise.all` ou lotes;
+      se a sequência é de propósito (limite de taxa, ordem), anote
+      `// nosemgrep: own-await-in-loop — <motivo>`.
+    metadata: {category: performance}
+    patterns:
+      - pattern: await $X
+      - pattern-either:
+          - pattern-inside: "for ($A of $B) { ... }"
+          - pattern-inside: "for ($A in $B) { ... }"
+          - pattern-inside: "for (...; ...; ...) { ... }"
+          - pattern-inside: "while (...) { ... }"
+          - pattern-inside: "do { ... } while (...)"
+      # Consulta ao banco dentro de laço é caso da own-query-in-loop.
+      - metavariable-regex:
+          metavariable: $X
+          regex: '^(?![\w.$]*\b(prisma|pool|client|db|pg|tx|trx|database)\b[\w.$]*\.(query|find|create|update|upsert|delete|count|aggregate|groupBy|\$queryRaw|\$executeRaw))'
+    paths:
+      exclude: ["*.test.*", "*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**", "**/e2e/**"]

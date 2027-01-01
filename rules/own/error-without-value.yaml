@@ -1,0 +1,24 @@
+rules:
+  - id: own-error-without-value
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      A mensagem da exceção não diz qual valor causou o erro. Inclua o valor
+      e o que era esperado: `inválido "${x}", esperado ...`.
+    metadata: {category: best-practice}
+    # Só dentro de um `if` que testa uma variável: aí existe um valor para mostrar.
+    patterns:
+      - pattern-either:
+          - pattern: throw new $ERR("$MSG")
+          - pattern: throw new $ERR(`$MSG`)
+      - pattern-either:
+          - pattern-inside: "if ($X !== $Y) { ... }"
+          - pattern-inside: "if ($X === $Y) { ... }"
+          - pattern-inside: "if ($X > $Y) { ... }"
+          - pattern-inside: "if ($X < $Y) { ... }"
+          - pattern-inside: "if (!$S.$TEST($X)) { ... }"
+      - pattern-not-inside: "if ($X === undefined) { ... }"
+      - pattern-not-inside: "if ($X === null) { ... }"
+      - pattern-not-inside: "if ($X.length === 0) { ... }"
+    paths:
+      exclude: ["*.test.*", "*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**", "**/e2e/**"]

@@ -1,0 +1,30 @@
+rules:
+  - id: own-query-in-loop
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Consulta ao banco dentro de laço (N+1). Busque tudo de uma vez
+      (`IN`, `ANY($1)`, `findMany`, `createMany`) fora do laço.
+    metadata: {category: performance}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$METHOD(...)
+          - pattern: $DB.$METHOD`...`
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: '^(query|findMany|findFirst|findFirstOrThrow|findUnique|findUniqueOrThrow|create|createMany|update|updateMany|upsert|delete|deleteMany|count|aggregate|groupBy|\$queryRaw|\$queryRawUnsafe|\$executeRaw|\$executeRawUnsafe)$'
+      - metavariable-regex:
+          metavariable: $DB
+          regex: '(?i)^([\w$]+\.)*[\w$]*(prisma|pool|client|db|pg|tx|trx|database)(\.[\w$]+)?$'
+      - pattern-either:
+          - pattern-inside: "for ($A of $B) { ... }"
+          - pattern-inside: "for ($A in $B) { ... }"
+          - pattern-inside: "for (...; ...; ...) { ... }"
+          - pattern-inside: "while (...) { ... }"
+          - pattern-inside: "do { ... } while (...)"
+          - pattern-inside: "$L.map(async (...) => { ... })"
+          - pattern-inside: "$L.map(async (...) => $E)"
+          - pattern-inside: "$L.map((...) => $E)"
+          - pattern-inside: "$L.forEach(async (...) => { ... })"
+    paths:
+      exclude: ["*.test.*", "*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**", "**/e2e/**"]

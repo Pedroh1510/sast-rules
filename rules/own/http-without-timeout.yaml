@@ -1,0 +1,45 @@
+rules:
+  - id: own-http-without-timeout
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Chamada HTTP sem prazo pode ficar presa para sempre. Passe
+      `signal: AbortSignal.timeout(ms)` no `fetch` ou `timeout` no axios.
+    metadata: {category: best-practice}
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($URL)
+              - patterns:
+                  - pattern: "fetch($URL, {...})"
+                  - pattern-not: "fetch($URL, {..., signal: $S, ...})"
+                  - pattern-not: "fetch($URL, {..., signal, ...})"
+                  - pattern-not: "fetch($URL, {..., ...$REST, ...})"
+      - patterns:
+          - pattern-either:
+              - pattern: axios.$GET($URL)
+              - patterns:
+                  - pattern: "axios.$GET($URL, {...})"
+                  - pattern-not: "axios.$GET($URL, {..., timeout: $T, ...})"
+                  - pattern-not: "axios.$GET($URL, {..., signal: $S, ...})"
+                  - pattern-not: "axios.$GET($URL, {..., ...$REST, ...})"
+          - metavariable-regex:
+              metavariable: $GET
+              regex: '^(get|delete|head|options)$'
+      - patterns:
+          - pattern-either:
+              - pattern: axios.$POST($URL, $BODY)
+              - patterns:
+                  - pattern: "axios.$POST($URL, $BODY, {...})"
+                  - pattern-not: "axios.$POST($URL, $BODY, {..., timeout: $T, ...})"
+                  - pattern-not: "axios.$POST($URL, $BODY, {..., signal: $S, ...})"
+                  - pattern-not: "axios.$POST($URL, $BODY, {..., ...$REST, ...})"
+          - metavariable-regex:
+              metavariable: $POST
+              regex: '^(post|put|patch)$'
+      - patterns:
+          - pattern: "axios.create({...})"
+          - pattern-not: "axios.create({..., timeout: $T, ...})"
+          - pattern-not: "axios.create({..., ...$REST, ...})"
+    paths:
+      exclude: ["*.test.*", "*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**", "**/e2e/**"]

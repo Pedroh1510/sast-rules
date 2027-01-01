@@ -1,0 +1,23 @@
+rules:
+  - id: own-fs-sync
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      `fs` síncrono trava o event loop enquanto lê ou grava. Em rota e job use
+      `fs/promises`.
+    metadata: {category: performance}
+    # Vale dentro de função: no topo do módulo roda uma vez só, na subida.
+    patterns:
+      - pattern-either:
+          - pattern: $FS.$METHOD(...)
+          - pattern: $METHOD(...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: '^(access|appendFile|chmod|copyFile|cp|exists|lstat|mkdir|mkdtemp|readFile|readdir|readlink|realpath|rename|rmdir|rm|stat|symlink|truncate|unlink|utimes|writeFile)Sync$'
+      - pattern-either:
+          - pattern-inside: "function $F(...) { ... }"
+          - pattern-inside: "(...) => { ... }"
+          - pattern-inside: "(...) => $E"
+          - pattern-inside: "class $C { ... }"
+    paths:
+      exclude: ["*.test.*", "*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**", "**/e2e/**"]

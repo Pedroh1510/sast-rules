@@ -1,0 +1,45 @@
+# Reusable: call it from a job with `permissions: {contents: read, security-events: write}`.
+name: SAST
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: SAST
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      SAST_CACHE_DIR: ${{ github.workspace }}/.sast-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+      # Same commit the caller pinned in `uses:`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: sast-rules
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .sast-cache
+          key: opengrep-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('sast-rules/opengrep.json') }}
+      - name: Scan
+        working-directory: repo
+        run: node ../sast-rules/bin/sast.mjs --sarif=../sast.sarif
+      - name: Send the results to the Security tab
+        if: always() && hashFiles('sast.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sast.sarif
+          checkout_path: ${{ github.workspace }}/repo
+          category: opengrep
