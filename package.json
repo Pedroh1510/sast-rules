@@ -1,0 +1,13 @@
+{
+  "name": "sast-rules",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Opengrep rules, baseline check and reusable workflow shared by my repos",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=80 'test/*.test.mjs'",
+    "test:rules": "node bin/opengrep.mjs scan --test rules",
+    "bump-opengrep": "node bin/bump-opengrep.mjs"
+  }
+}

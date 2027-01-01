@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm test
+      - run: npm run test:rules
+
+  signature:
+    name: Opengrep signature
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # The scan itself only checks the sha256; this proves the pinned sha256 is the signed release.
+      - name: Check the signature of the pinned binary
+        run: |
+          version=$(jq -r .version opengrep.json)
+          jq -r '.assets[] | "\(.sha256)  \(.name)"' opengrep.json > SHA256SUMS
+          jq -r '.assets[].name' opengrep.json | while read -r name; do
+            for suffix in "" .sig .cert; do
+              curl -fsSLO "https://github.com/opengrep/opengrep/releases/download/v$version/$name$suffix"
+            done
+            cosign verify-blob --certificate "$name.cert" --signature "$name.sig" \
+              --certificate-identity https://github.com/opengrep/opengrep/.github/workflows/rolling-release.yml@refs/heads/main \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$name"
+          done
+          sha256sum -c SHA256SUMS
+
+  # Never runs. Dependabot only follows `uses:` lines, so this is how it tells about a new
+  # Opengrep. Its PR fails in Tests until `npm run bump-opengrep` updates opengrep.json.
+  opengrep-version:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: opengrep/opengrep@9978e7fc9109cad51f34b7ee1aa6e856e5e9f348 # v2.2.0
+
+  # The only check the main ruleset requires.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [tests, signature]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+      - run: echo "all required jobs passed"

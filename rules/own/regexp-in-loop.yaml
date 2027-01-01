@@ -1,0 +1,27 @@
+rules:
+  - id: own-regexp-in-loop
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      `new RegExp` dentro de laço compila a expressão a cada volta. Monte uma
+      vez fora do laço.
+    metadata: {category: performance}
+    patterns:
+      - pattern-either:
+          - pattern: new RegExp(...)
+          - pattern: RegExp(...)
+      - pattern-either:
+          - pattern-inside: "for ($A of $B) { ... }"
+          - pattern-inside: "for ($A in $B) { ... }"
+          - pattern-inside: "for (...; ...; ...) { ... }"
+          - pattern-inside: "while (...) { ... }"
+          - pattern-inside: "do { ... } while (...)"
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: "$L.$ITER((...) => $E)"
+                  - pattern-inside: "$L.$ITER((...) => { ... })"
+              - metavariable-regex:
+                  metavariable: $ITER
+                  regex: '^(map|forEach|filter|some|every|find|findIndex|reduce|flatMap)$'
+    paths:
+      exclude: ["*.test.*", "*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**", "**/e2e/**"]
